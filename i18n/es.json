@@ -15,6 +15,10 @@
   "purge": "Liberar caché",
   "hint": "Recupera hasta 512 MiB de caché de archivos sin cerrar apps. La próxima lectura puede tardar más.",
   "delta": "Cambio de RAM disponible: %1 MiB",
-  "available": "Disponible: %1 GiB",
-  "working": "Liberando…"
+  "available": "%1 GiB disponibles",
+  "working": "Liberando…",
+  "sleep": "Reposo",
+  "read": "Lectura",
+  "write": "Escritura",
+  "empty": "Sin ventanas abiertas"
 }

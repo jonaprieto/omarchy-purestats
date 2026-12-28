@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import qs.Commons
 import qs.Commons as Commons
@@ -66,7 +68,7 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰓅"
-    tooltipText: "PureArch v1.1.0"
+    tooltipText: "PureStats v1.2.0"
     onPressed: {
       if (root.popupOpen) root.close()
       else { root.stats = null; root.change = ""; root.popupOpen = true; root.refresh() }
@@ -79,61 +81,66 @@ BarWidget {
     font.pixelSize: Style.font.body
     elide: Text.ElideRight
   }
+  component Muted: Label {
+    opacity: 0.72
+    font.pixelSize: Style.font.bodySmall
+  }
+  component Metric: Column {
+    required property string caption
+    required property string value
+    required property real fraction
+    Layout.fillWidth: true
+    Layout.preferredWidth: 1
+    spacing: Style.space(5)
+    Muted { width: parent.width; text: parent.caption; font.pixelSize: Style.font.caption }
+    Label { text: parent.value; font.bold: true; font.pixelSize: Style.font.title; width: parent.width }
+    Rectangle {
+      width: parent.width
+      height: Style.space(4)
+      radius: height / 2
+      color: Qt.alpha(Commons.Color.popups.text, 0.12)
+      Rectangle {
+        width: parent.width * Math.min(1, Math.max(0, parent.parent.fraction))
+        height: parent.height
+        radius: parent.radius
+        color: parent.parent.fraction > 0.9 ? Commons.Color.urgent : Commons.Color.accent
+      }
+    }
+  }
+  component Rule: Rectangle {
+    width: parent.width
+    height: 1
+    color: Qt.alpha(Commons.Color.popups.text, 0.13)
+  }
+  function speed(value) {
+    if (value == null) return "—"
+    return value > 0 && value < 1 ? num(value * 1024) + " KiB/s" : num(value, 1) + " MiB/s"
+  }
   PopupCard {
     id: popup
     anchorItem: root
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(500))
+    contentWidth: popup.fittedContentWidth(Style.space(554))
     contentHeight: popup.fittedContentHeight(body.implicitHeight)
     Column {
       id: body
       width: parent.width
-      spacing: Style.space(10)
-      Label { text: "PureArch   v1.1.0"; font.bold: true; font.pixelSize: Style.font.subtitle }
-      Row {
+      spacing: Style.space(12)
+      RowLayout {
         width: parent.width
-        spacing: Style.space(10)
-        Repeater {
-          model: root.stats ? [
-            ["CPU", root.stats.cpu, 100],
-            ["RAM", root.stats.ram, root.stats.memory],
-            [strings.t("disk"), root.stats.used, root.stats.disk]
-          ] : []
-          delegate: Column {
-            required property var modelData
-            required property int index
-            width: (body.width - Style.space(20)) / 3
-            spacing: Style.space(5)
-            Label { text: modelData[0]; opacity: 0.7 }
-            Label {
-              width: parent.width
-              text: root.num(modelData[1], 1) + (index ? " / " + root.num(modelData[2]) + " GiB" : "%")
-              font.bold: true
-            }
-            Rectangle {
-              width: parent.width
-              height: Style.space(4)
-              color: Qt.alpha(Commons.Color.popups.text, 0.15)
-              radius: height / 2
-              Rectangle {
-                width: parent.width * Math.min(1, modelData[1] / modelData[2])
-                height: parent.height
-                radius: parent.radius
-                color: Commons.Color.accent
-              }
-            }
-          }
-        }
-      }
-      Row {
-        visible: !!root.stats && !root.target
-        spacing: Style.space(10)
+        spacing: Style.space(8)
+        Label { text: "󰓅"; color: Commons.Color.accent; font.pixelSize: Style.space(20) }
+        Label { text: "PureStats"; font.bold: true; font.pixelSize: Style.font.title }
+        Muted { text: "v1.2.0"; Layout.fillWidth: true }
+        Muted { text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : "" }
         Button {
-          visible: root.stats?.canReclaim ?? false
+          visible: !!root.stats?.canReclaim && !root.target
           enabled: !action.running && root.ramBefore < 0
           bordered: true
+          foreground: Commons.Color.accent
+          tooltipText: strings.t("hint")
           text: strings.t(root.ramBefore >= 0 ? "working" : "purge")
           onClicked: {
             root.failed = false
@@ -144,66 +151,166 @@ BarWidget {
             action.running = true
           }
         }
-        Label {
-          anchors.verticalCenter: parent.verticalCenter
-          text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : ""
+      }
+      Label {
+        visible: !!root.change || root.failed
+        text: root.failed ? strings.t("error") : strings.t("delta").arg(root.change)
+        color: root.failed ? Commons.Color.urgent : Commons.Color.accent
+      }
+      RowLayout {
+        width: parent.width
+        visible: !!root.stats
+        spacing: Style.space(16)
+        Metric {
+          caption: "CPU"
+          value: root.num(root.stats?.cpu ?? 0, 1) + "%"
+          fraction: (root.stats?.cpu ?? 0) / 100
+        }
+        Repeater {
+          model: root.stats?.gpus.length ?? 0
+          delegate: Metric {
+            required property int index
+            readonly property var gpu: root.stats?.gpus[index]
+            caption: "GPU " + root.num(gpu?.id ?? 0)
+            value: gpu?.asleep ? strings.t("sleep") : gpu?.load == null ? "—" : root.num(gpu.load) + "%"
+            fraction: (gpu?.load ?? 0) / 100
+          }
+        }
+        Metric {
+          caption: "RAM · " + root.num(root.stats?.memory ?? 0) + " GiB"
+          value: root.num(root.stats?.ram ?? 0, 1) + " GiB"
+          fraction: root.stats ? root.stats.ram / root.stats.memory : 0
+        }
+        Metric {
+          caption: strings.t("disk") + " · " + root.num(root.stats?.disk ?? 0) + " GiB"
+          value: root.num(root.stats?.used ?? 0, 1) + " GiB"
+          fraction: root.stats ? root.stats.used / root.stats.disk : 0
+        }
+      }
+      Rectangle {
+        visible: !!root.stats
+        width: parent.width
+        height: Style.space(36)
+        radius: Style.space(6)
+        color: Qt.alpha(Commons.Color.popups.text, 0.055)
+        RowLayout {
+          anchors.fill: parent
+          anchors.leftMargin: Style.space(12)
+          anchors.rightMargin: Style.space(12)
+          spacing: Style.space(8)
+          Label { text: "↓"; color: Commons.Color.accent }
+          Muted { text: strings.t("read") }
+          Label { text: root.speed(root.stats?.read); Layout.fillWidth: true }
+          Label { text: "↑"; color: Commons.Color.accent }
+          Muted { text: strings.t("write") }
+          Label { text: root.speed(root.stats?.write) }
         }
       }
       Label {
-        visible: !!root.stats?.canReclaim && !root.target
-        width: parent.width
-        wrapMode: Text.Wrap
-        opacity: 0.75
-        text: root.change ? strings.t("delta").arg(root.change) : strings.t("hint")
+        visible: !root.stats
+        text: reader.running ? strings.t("loading") : strings.t("error")
       }
-      Label {
-        text: root.stats ? strings.t("apps") + "  " + root.num(root.stats.rows.length) : reader.running ? strings.t("loading") : strings.t("error")
-        font.bold: true
-      }
-      Label { visible: root.failed; text: strings.t("error"); width: parent.width }
       Column {
-        visible: !!root.target
         width: parent.width
-        spacing: Style.space(6)
+        visible: !!root.target
+        spacing: Style.space(10)
         Label { width: parent.width; text: root.target?.name ?? ""; font.bold: true }
+        Label { width: parent.width; text: root.target?.title ?? ""; opacity: 0.7 }
         Label { width: parent.width; wrapMode: Text.Wrap; text: strings.t("warn").arg(root.target?.pid ?? "") }
-        Row {
-          Button { text: strings.t("cancel"); onClicked: root.target = null }
-          Button { text: strings.t("force"); bordered: true; onClicked: root.act("force", root.target) }
+        RowLayout {
+          width: parent.width
+          Item { Layout.fillWidth: true }
+          Button { text: strings.t("cancel"); bordered: true; onClicked: root.target = null }
+          Button { text: strings.t("force"); foreground: Commons.Color.urgent; onClicked: root.act("force", root.target) }
         }
+      }
+      RowLayout {
+        id: heading
+        visible: !!root.stats && !root.target
+        width: parent.width
+        spacing: Style.space(8)
+        Label {
+          Layout.fillWidth: true
+          text: list.count ? strings.t("apps") + "  " + root.num(list.count) : strings.t("empty")
+          font.bold: true
+        }
+        Muted { Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: "CPU" }
+        Muted { Layout.preferredWidth: Style.space(80); horizontalAlignment: Text.AlignRight; text: "RAM" }
+        Item { Layout.preferredWidth: Style.space(78) }
       }
       ListView {
         id: list
-        visible: !root.target
+        visible: !!root.stats && !root.target && count > 0
         width: parent.width
-        height: Math.min(contentHeight, Style.space(372))
+        height: Math.min(contentHeight, Style.space(300), Math.max(Style.space(60), popup.availableCardHeight - popup.verticalContentInset - y))
         clip: true
         model: root.stats?.rows.length ?? 0
         WheelScroll { flickable: list }
-        delegate: Item {
+        delegate: Rectangle {
           id: item
           required property int index
           readonly property var entry: root.stats?.rows[index] ?? null
-          width: list.width
-          height: Style.space(74)
-          Column {
-            anchors.verticalCenter: parent.verticalCenter
-            width: parent.width - actions.width - Style.space(8)
-            Label { width: parent.width; font.bold: true; text: item.entry?.name ?? "" }
-            Label { width: parent.width; opacity: 0.65; text: item.entry?.title ?? "" }
-            Label {
-              width: parent.width
-              text: item.entry ? strings.t(root.pending === item.entry.key ? "pending" : item.entry.status)
-                + "   " + root.num(item.entry.cpu, 1) + "% CPU   " + root.num(item.entry.rss) + " MiB" : ""
-            }
+          readonly property string statusKey: root.pending === entry?.key ? "pending" : entry?.status ?? "idle"
+          readonly property var desktop: entry ? DesktopEntries.heuristicLookup(entry.name) : null
+          readonly property string iconUrl: {
+            const name = desktop?.icon || entry?.name || ""
+            return /^[A-Za-z0-9_.-]+$/.test(name) ? Quickshell.iconPath(name, true) : ""
           }
-          Row {
-            id: actions
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            enabled: !action.running
-            Button { text: strings.t("close"); onClicked: root.act("close", item.entry) }
-            Button { text: strings.t("force"); onClicked: root.target = item.entry }
+          width: list.width
+          height: Style.space(60)
+          color: hover.hovered ? Qt.alpha(Commons.Color.popups.text, 0.055) : "transparent"
+          HoverHandler { id: hover }
+          Rule {}
+          RowLayout {
+            anchors.fill: parent
+            spacing: Style.space(8)
+            Rectangle {
+              Layout.preferredWidth: Style.space(28)
+              Layout.preferredHeight: Layout.preferredWidth
+              radius: Style.space(6)
+              color: logo.status === Image.Ready ? "transparent" : Qt.alpha(Commons.Color.accent, 0.12)
+              Image {
+                id: logo
+                anchors.fill: parent
+                fillMode: Image.PreserveAspectFit
+                source: item.iconUrl
+              }
+              Label {
+                anchors.centerIn: parent
+                visible: logo.status !== Image.Ready
+                text: (item.entry?.name || "?").split(".").pop().slice(0, 1).toUpperCase()
+                font.bold: true
+                color: Commons.Color.accent
+              }
+            }
+            Column {
+              Layout.fillWidth: true
+              Layout.minimumWidth: 0
+              spacing: Style.space(3)
+              RowLayout {
+                width: parent.width
+                Label { Layout.fillWidth: true; Layout.minimumWidth: 0; font.bold: true; text: item.desktop?.name || item.entry?.name || "" }
+                Muted {
+                  text: strings.t(item.statusKey)
+                  color: item.statusKey === "idle" ? Commons.Color.popups.text : item.statusKey === "busy" ? Commons.Color.accent : Commons.Color.urgent
+                }
+              }
+              Muted { width: parent.width; text: item.entry?.title ?? "" }
+            }
+            Label { Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: root.num(item.entry?.cpu ?? 0, 1) + "%" }
+            Label {
+              Layout.preferredWidth: Style.space(80)
+              horizontalAlignment: Text.AlignRight
+              readonly property real rss: item.entry?.rss ?? 0
+              text: rss >= 1024 ? root.num(rss / 1024, 1) + " GiB" : root.num(rss) + " MiB"
+            }
+            RowLayout {
+              Layout.preferredWidth: Style.space(78)
+              enabled: !action.running
+              spacing: 0
+              Button { Layout.fillWidth: true; text: "×"; fontSize: Style.font.title; tooltipText: strings.t("close"); onClicked: root.act("close", item.entry) }
+              Button { Layout.fillWidth: true; text: "⏻"; tooltipText: strings.t("force"); foreground: Commons.Color.urgent; onClicked: root.target = item.entry }
+            }
           }
         }
       }

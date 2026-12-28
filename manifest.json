@@ -1,11 +1,11 @@
 {
   "schemaVersion": 1,
   "id": "jonaprieto.purearch",
-  "name": "PureArch",
-  "version": "1.1.0",
+  "name": "PureStats",
+  "version": "1.2.0",
   "author": "jonaprieto",
   "description": "System usage and open windows",
   "kinds": ["bar-widget"],
   "entryPoints": {"barWidget": "BarWidget.qml"},
-  "barWidget": {"displayName":"PureArch","description":"System usage and open windows","category":"Tools","allowMultiple":false,"defaultSection":"right"}
+  "barWidget": {"displayName":"PureStats","description":"System usage and open windows","category":"Tools","allowMultiple":false,"defaultSection":"right"}
 }

@@ -1,4 +1,4 @@
-# PureArch v1.1.0
+# PureStats v1.2.0
 
 Click the gauge beside Timer to see CPU, memory, home filesystem usage and a scrollable list of Hyprland windows. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
 
@@ -13,9 +13,16 @@ Requires Omarchy Shell, Hyprland with Lua dispatchers and Python 3 on Linux.
 ```sh
 git clone https://github.com/jonaprieto/jonaprieto.purearch ~/.config/omarchy/plugins/jonaprieto.purearch
 omarchy plugin validate ~/.config/omarchy/plugins/jonaprieto.purearch
-omarchy bar put jonaprieto.purearch --section right
+omarchy-shell shell reloadPlugins
+omarchy plugin enable jonaprieto.purearch --section right
 ```
 
 Run `python -B -m unittest -v` from the repository in a live session with foot installed. The integration test opens and closes two temporary terminals.
 
 Windows are sorted by resident memory on opening. Purge cache asks Linux to reclaim 512 MiB of file-backed pages from your systemd user app.slice with swappiness=0. It requires writable cgroup v2 memory.reclaim and kernel support for that option. It does not close apps or remove files. The kernel may reclaim less, and rereading files can cost time. The displayed change in available system RAM includes unrelated activity and can be negative.
+
+## Hardware monitoring
+
+PureStats shows load per supported DRM card using gpu_busy_percent. Suspended GPUs show as asleep. The numbers correspond to Linux card IDs. Read and write speeds measure actual traffic across whole NVMe, SATA/SCSI, virtio and MMC disks over the CPU sampling interval. They exclude partitions to avoid double counting. Idle drives can read zero. These values describe current activity, not maximum throughput.
+
+The installed ID remains jonaprieto.purearch to preserve bar placement. Use × to close a window or the power symbol to review a force quit.

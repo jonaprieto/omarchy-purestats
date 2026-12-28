@@ -69,9 +69,51 @@ def cpu():
     return sum(ticks), ticks[3] + ticks[4]
 
 
+def gpu_load():
+    cards = []
+    for card in sorted(Path('/sys/class/drm').glob('card[0-9]*')):
+        if not re.fullmatch('card[0-9]+', card.name):
+            continue
+        device = card / 'device'
+        busy = device / 'gpu_busy_percent'
+        if not busy.exists():
+            continue
+        value = None
+        asleep = False
+        try:
+            power = device / 'power/runtime_status'
+            asleep = power.exists() and power.read_text().strip() == 'suspended'
+            if not asleep:
+                value = min(100, max(0, int(busy.read_text())))
+        except (OSError, ValueError):
+            pass
+        cards.append(dict(id=int(card.name[4:]), load=value, asleep=asleep))
+    return cards
+
+
+def counters():
+    disks = {}
+    for line in Path('/proc/diskstats').read_text().splitlines():
+        fields = line.split()
+        if re.fullmatch(r'(nvme[0-9]+n[0-9]+|[svh]d[a-z]+|mmcblk[0-9]+)', fields[2]):
+            disks[fields[2]] = (int(fields[5]), int(fields[9]))
+    return disks
+
+
+def rates(first, last, seconds):
+    # Linux diskstats reports 512-byte sectors, even on 4K devices.
+    common = first.keys() & last.keys()
+    if not common or seconds <= 0:
+        return [None, None]
+    return [sum(max(0, last[k][i] - first[k][i]) for k in common)
+            / 2048 / seconds for i in (0, 1)]
+
+
 def sample():
     windows = clients()
     before = {}
+    disks = counters()
+    started = time.monotonic()
     total, idle = cpu()
     for w in windows:
         try:
@@ -80,6 +122,7 @@ def sample():
             pass
     time.sleep(.45)
     end, rest = cpu()
+    read, write = rates(disks, counters(), time.monotonic() - started)
     elapsed = max(1, end - total)
     rows = []
     for w in windows:
@@ -98,7 +141,8 @@ def sample():
     mem = {line.split(':')[0]: int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()}
     disk = shutil.disk_usage(Path.home())
     rows.sort(key=lambda r: -r['rss'])
-    return dict(canReclaim=os.access(app_slice() / 'memory.reclaim', os.W_OK), cpu=max(0, 100 * (1 - (rest - idle) / elapsed)),
+    return dict(gpus=gpu_load(), read=read, write=write,
+                canReclaim=os.access(app_slice() / 'memory.reclaim', os.W_OK), cpu=max(0, 100 * (1 - (rest - idle) / elapsed)),
                 ram=(mem['MemTotal'] - mem['MemAvailable']) / 2**20,
                 memory=mem['MemTotal'] / 2**20, used=disk.used / 2**30,
                 disk=disk.total / 2**30, rows=rows)

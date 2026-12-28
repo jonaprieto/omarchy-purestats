@@ -15,8 +15,8 @@ class TestMonitor(unittest.TestCase):
             self.assertEqual(row['name'], title)
         qml = monitor.Path('BarWidget.qml').read_text()
         self.assertIn('textFormat: Text.PlainText', qml)
-        self.assertEqual([s.strip() for s in qml.splitlines() if 'tooltipText:' in s],
-                         ['tooltipText: "PureArch v1.1.0"'])
+        self.assertEqual([s.strip() for s in qml.splitlines() if "tooltipText:" in s and not any(k in s for k in ('tooltipText: strings.t("hint")', 'tooltipText: strings.t("close")', 'tooltipText: strings.t("force")'))],
+                         ['tooltipText: "PureStats v1.2.0"'])
 
     def test_disposable_windows(self):
         for action in ['close', 'force']:
@@ -38,3 +38,11 @@ class TestCache(unittest.TestCase):
             group = monitor.Path(tmp)
             monitor.reclaim(group)
             self.assertEqual((group / 'memory.reclaim').read_text(), '536870912 swappiness=0')
+
+
+class TestDisk(unittest.TestCase):
+    def test_rates(self):
+        first = {'a': (100, 100), 'b': (200, 200)}
+        last = {'a': (1124, 0), 'b': (200, 2248), 'new': (9000, 9000)}
+        self.assertEqual(monitor.rates(first, last, .5), [1, 2])
+        self.assertEqual(monitor.rates({}, last, .5), [None, None])

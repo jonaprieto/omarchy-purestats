@@ -10,11 +10,15 @@
   "cancel": "Cancel",
   "warn": "Quit PID %1 and all its windows? Unsaved work will be lost.",
   "error": "Operation failed. Check the window and try again.",
-  "disk": "Storage",
+  "disk": "Disk",
   "loading": "Reading system usage…",
   "purge": "Purge cache",
   "hint": "Reclaim up to 512 MiB of app file cache without closing apps. Files may load more slowly next time.",
   "delta": "Available RAM change: %1 MiB",
-  "available": "Available: %1 GiB",
-  "working": "Reclaiming…"
+  "available": "%1 GiB available",
+  "working": "Reclaiming…",
+  "sleep": "Asleep",
+  "read": "Read",
+  "write": "Write",
+  "empty": "No open windows"
 }
