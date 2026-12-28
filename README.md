@@ -1,8 +1,10 @@
-# PureStats v1.3.0
+# PureStats v1.5.0
 
-Click the gauge beside Timer to see CPU, memory, home filesystem usage and a scrollable list of Hyprland windows. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
+Click the gauge beside Timer to see CPU, memory, home filesystem usage and four scrollable views. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
 
-Each row reports the window owner's resident memory and CPU share of total machine capacity. Windows belonging to the same process repeat its numbers. Child processes are excluded. Idle means zero CPU ticks during a 450 ms sample. I/O wait and stopped reflect Linux process states. Still open means a close request was issued and the window remains present. None proves an app is hung.
+Background shows current-user processes without a mapped Hyprland window, including helpers and child processes. Plugins lists unique widgets configured in the bar layout, including built-ins. Configuration does not prove a widget loaded. Quickshell shares CPU and memory across widgets. Services lists running system and user systemd services, including PostgreSQL when running as a service. Plugins is read-only. Background offers SIGTERM and SIGKILL after confirmation. Services can restart running units through systemd, subject to permissions. Restarting services can interrupt connections or the desktop session. Arbitrary processes cannot be relaunched reliably. The list shows up to eleven rows with a draggable scrollbar when needed.
+
+In Windows, each row reports the window owner's resident memory and CPU share of total machine capacity. Windows belonging to the same process repeat its numbers. Child processes are excluded. Idle means zero CPU ticks during a 450 ms sample. I/O wait and stopped reflect Linux process states. Still open means a close request was issued and the window remains present. None proves an app is hung.
 
 Close requests a normal window close. Force quit requires confirmation and kills the owning process including all its windows. Unsaved work can be lost.
 

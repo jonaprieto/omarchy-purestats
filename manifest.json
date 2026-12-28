@@ -2,10 +2,10 @@
   "schemaVersion": 1,
   "id": "jonaprieto.purearch",
   "name": "PureStats",
-  "version": "1.3.0",
+  "version": "1.5.0",
   "author": "jonaprieto",
-  "description": "System usage and open windows",
+  "description": "System usage, windows, background processes, bar widgets and running services",
   "kinds": ["bar-widget"],
   "entryPoints": {"barWidget": "BarWidget.qml"},
-  "barWidget": {"displayName":"PureStats","description":"System usage and open windows","category":"Tools","allowMultiple":false,"defaultSection":"right"}
+  "barWidget": {"displayName":"PureStats","description":"System usage, windows, background processes, bar widgets and running services","category":"Tools","allowMultiple":false,"defaultSection":"right"}
 }

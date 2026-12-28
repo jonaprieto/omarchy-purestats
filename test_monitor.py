@@ -16,7 +16,7 @@ class TestMonitor(unittest.TestCase):
         qml = monitor.Path('BarWidget.qml').read_text()
         self.assertIn('textFormat: Text.PlainText', qml)
         self.assertEqual([s.strip() for s in qml.splitlines() if "tooltipText:" in s and not any(k in s for k in ('tooltipText: strings.t("hint")', 'tooltipText: strings.t("close")', 'tooltipText: strings.t("force")'))],
-                         ['tooltipText: "PureStats v1.3.0"'])
+                         ['tooltipText: "PureStats v1.5.0"'])
 
     def test_disposable_windows(self):
         for action in ['close', 'force']:
@@ -46,3 +46,55 @@ class TestDisk(unittest.TestCase):
         last = {'a': (1124, 0), 'b': (200, 2248), 'new': (9000, 9000)}
         self.assertEqual(monitor.rates(first, last, .5), [1, 2])
         self.assertEqual(monitor.rates({}, last, .5), [None, None])
+
+
+class TestViews(unittest.TestCase):
+    def test_services_partial_failure(self):
+        units = 'postgresql.service loaded active running PostgreSQL database server\n'
+        with patch('monitor.subprocess.check_output', side_effect=[units, OSError()]):
+            rows, errors = monitor.services()
+        self.assertEqual(errors, ['user'])
+        self.assertEqual(rows[0]['name'], 'postgresql')
+        self.assertEqual(rows[0]['status'], 'system')
+
+    def test_background_exclusions(self):
+        with subprocess.Popen(['sleep', '3']) as child:
+            try:
+                self.assertIn(child.pid, set(monitor.background_pids([])))
+                pids = set(monitor.background_pids([dict(pid=child.pid)]))
+                self.assertTrue(pids.isdisjoint({child.pid, monitor.os.getpid()}))
+            finally:
+                child.terminate()
+
+    def test_configured_plugins(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp, patch.object(monitor.Path, 'home', return_value=monitor.Path(tmp)):
+            base = monitor.Path.home() / '.config/omarchy'
+            plugin = base / 'plugins/example'
+            plugin.mkdir(parents=True)
+            (plugin / 'manifest.json').write_text('{"id":"a.widget","name":"Example"}')
+            (base / 'shell.json').write_text('{"bar":{"layout":{"left":[{"id":"a.widget"},"a.widget"]}}}')
+            self.assertEqual([r['name'] for r in monitor.plugins()], ['Example'])
+
+    def test_process_actions(self):
+        for action, expected in [('terminate', -15), ('kill', -9)]:
+            with subprocess.Popen(['sleep', '5']) as child, patch('monitor.clients', return_value=[]) as windows:
+                key = f'{child.pid}:{monitor.process(child.pid)[0]}'
+                with self.assertRaises(ValueError):
+                    monitor.act(action, key + '0')
+                windows.return_value = [dict(pid=child.pid)]
+                with self.assertRaises(ValueError):
+                    monitor.act(action, key)
+                windows.return_value = []
+                monitor.act(action, key)
+                self.assertEqual(child.wait(timeout=2), expected)
+
+    def test_service_identity(self):
+        key = 'user:demo.service'
+        with patch('monitor.services', return_value=([dict(key=key)], [])), patch('monitor.subprocess.run') as run:
+            with self.assertRaises(ValueError):
+                monitor.act('restart', 'system:demo.service')
+            run.assert_not_called()
+            monitor.act('restart', key)
+            self.assertIn('--user', run.call_args.args[0])
+            self.assertEqual(run.call_args.args[0][-3:], ['try-restart', '--', 'demo.service'])

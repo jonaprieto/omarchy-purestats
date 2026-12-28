@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import Quickshell
 import Quickshell.Io
 import qs.Commons
@@ -10,11 +11,21 @@ import qs.Ui
 BarWidget {
   id: root
   moduleName: "jonaprieto.purearch"
+  Component.onCompleted: console.info(button.tooltipText + " loaded")
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
   readonly property string helper: Qt.resolvedUrl("monitor.py").toString().replace(/^file:\/\//, "")
   property bool popupOpen: false
   property var stats: null
+  property string view: "apps"
+  readonly property bool measured: view === "apps" || view === "background"
+  readonly property bool ready: stats?.view === view
+  function selectView(name) {
+    if (view === name) return
+    view = name
+    list.positionViewAtBeginning()
+    refresh()
+  }
   property var target: null
   property string pending: ""
   property bool skipSample: false
@@ -28,7 +39,8 @@ BarWidget {
   function act(kind, row) {
     if (!row || action.running) return
     failed = false
-    pending = row.key
+    pending = kind === "close" ? row.key : ""
+    skipSample = reader.running
     action.command = ["python3", helper, kind, row.key]
     action.running = true
     target = null
@@ -37,14 +49,14 @@ BarWidget {
   Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
   Process {
     id: reader
-    command: ["python3", root.helper]
+    command: ["python3", root.helper, root.view]
     stdout: StdioCollector {
       onStreamFinished: {
         if (root.skipSample) { root.skipSample = false; return }
         if (!text.trim() || root.target) return
         const next = JSON.parse(text)
         // Keep existing rows under the same pointer while usage changes.
-        if (root.stats) {
+        if (root.stats?.view === next.view && root.measured) {
           const order = new Map(root.stats.rows.map((r, i) => [r.key, i]))
           next.rows.sort((a,b) => (order.get(a.key) ?? 512) - (order.get(b.key) ?? 512))
         }
@@ -56,7 +68,10 @@ BarWidget {
         }
       }
     }
-    onExited: code => { if (code !== 0) root.stats = null }
+    onExited: code => {
+      if (code !== 0) root.stats = null
+      else if (root.stats && !root.ready) Qt.callLater(root.refresh)
+    }
   }
   Process {
     id: action
@@ -68,7 +83,7 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰓅"
-    tooltipText: "PureStats v1.3.0"
+    tooltipText: "PureStats v1.5.0"
     onPressed: {
       if (root.popupOpen) root.close()
       else { root.stats = null; root.change = ""; root.popupOpen = true; root.refresh() }
@@ -142,7 +157,7 @@ BarWidget {
         spacing: Style.space(8)
         Label { text: "󰓅"; color: Commons.Color.accent; font.pixelSize: Style.space(20) }
         Label { text: "PureStats"; font.bold: true; font.pixelSize: Style.font.title }
-        Muted { text: "v1.3.0"; Layout.fillWidth: true }
+        Muted { text: "v1.5.0"; Layout.fillWidth: true }
         Muted { text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : "" }
         Button {
           visible: !!root.stats?.canReclaim && !root.target
@@ -162,8 +177,8 @@ BarWidget {
         }
       }
       Label {
-        visible: !!root.change || root.failed
-        text: root.failed ? strings.t("error") : strings.t("delta").arg(root.change)
+        visible: !!root.change || root.failed || action.running
+        text: action.running ? strings.t("acting") : root.failed ? strings.t("error") : strings.t("delta").arg(root.change)
         color: root.failed ? Commons.Color.urgent : Commons.Color.accent
       }
       RowLayout {
@@ -225,13 +240,39 @@ BarWidget {
         spacing: Style.space(10)
         Label { width: parent.width; text: root.target?.name ?? ""; font.bold: true }
         Label { width: parent.width; text: root.target?.title ?? ""; opacity: 0.7 }
-        Label { width: parent.width; wrapMode: Text.Wrap; text: strings.t("warn").arg(root.target?.pid ?? "") }
+        Label { width: parent.width; wrapMode: Text.Wrap; text: root.view === "services" ? strings.t("restartWarn").arg(root.target?.key ?? "")
+              : strings.t(root.view === "background" ? "processWarn" : "warn").arg(root.target?.pid ?? "") }
         RowLayout {
           width: parent.width
           Item { Layout.fillWidth: true }
           Button { text: strings.t("cancel"); bordered: true; onClicked: root.target = null }
-          Button { text: strings.t("force"); foreground: Commons.Color.urgent; onClicked: root.act("force", root.target) }
+          Button { visible: root.view === "background"; text: strings.t("terminate"); onClicked: root.act("terminate", root.target) }
+          Button {
+            text: strings.t(root.view === "services" ? "restart" : "force")
+            foreground: Commons.Color.urgent
+            onClicked: root.act(root.view === "services" ? "restart" : root.view === "background" ? "kill" : "force", root.target)
+          }
         }
+      }
+      RowLayout {
+        width: parent.width
+        visible: !root.target
+        Repeater {
+          model: ["apps", "background", "plugins", "services"]
+          Button {
+            required property string modelData
+            Layout.fillWidth: true
+            selected: root.view === modelData
+            text: strings.t(modelData)
+            onClicked: root.selectView(modelData)
+          }
+        }
+      }
+      Label {
+        width: parent.width
+        visible: root.ready && !root.target && root.stats.errors.length > 0
+        color: Commons.Color.urgent
+        text: visible ? strings.t("unavailable").arg(root.stats.errors.map(k => strings.t(k)).join(", ")) : ""
       }
       RowLayout {
         id: heading
@@ -240,27 +281,38 @@ BarWidget {
         spacing: Style.space(8)
         Label {
           Layout.fillWidth: true
-          text: list.count ? strings.t("apps") + "  " + root.num(list.count) : strings.t("empty")
+          text: !root.ready ? strings.t("loading") : strings.t(root.view + "Heading").arg(root.num(list.count))
           font.bold: true
         }
-        Muted { Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: "CPU" }
-        Muted { Layout.preferredWidth: Style.space(80); horizontalAlignment: Text.AlignRight; text: "RAM" }
-        Item { Layout.preferredWidth: Style.space(78) }
+        Muted { visible: root.measured; Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: "CPU" }
+        Muted { visible: root.measured; Layout.preferredWidth: Style.space(80); horizontalAlignment: Text.AlignRight; text: "RAM" }
+        Item { Layout.preferredWidth: Style.space(root.measured ? 90 : 12) }
       }
       ListView {
         id: list
         visible: !!root.stats && !root.target && count > 0
         width: parent.width
-        height: Math.min(contentHeight, Style.space(276), Math.max(Style.space(46), popup.availableCardHeight - popup.verticalContentInset - y))
+        height: Math.min(contentHeight, Style.space(506), Math.max(Style.space(46), popup.availableCardHeight - popup.verticalContentInset - y))
         clip: true
-        model: root.stats?.rows.length ?? 0
+        model: root.ready ? root.stats.rows.length : 0
+        Controls.ScrollBar.vertical: Controls.ScrollBar {
+          id: scrollbar
+          policy: list.contentHeight > list.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
+          width: Style.space(10)
+          padding: Style.space(2)
+          contentItem: Rectangle {
+            implicitWidth: Style.space(6)
+            radius: width / 2
+            color: Qt.alpha(Commons.Color.accent, scrollbar.pressed ? 1 : 0.65)
+          }
+        }
         WheelScroll { flickable: list }
         delegate: Rectangle {
           id: item
           required property int index
           readonly property var entry: root.stats?.rows[index] ?? null
           readonly property string statusKey: root.pending === entry?.key ? "pending" : entry?.status ?? "idle"
-          readonly property var desktop: entry ? root.desktopIndex.get(entry.name.toLowerCase()) || DesktopEntries.heuristicLookup(entry.name) : null
+          readonly property var desktop: entry && root.view === "apps" ? root.desktopIndex.get(entry.name.toLowerCase()) || DesktopEntries.heuristicLookup(entry.name) : null
           readonly property string iconUrl: {
             for (const name of [desktop?.icon, entry?.name, entry?.name.split(".").pop().toLowerCase()]) {
               if (!name || !/^[A-Za-z0-9_.-]+$/.test(name)) continue
@@ -269,7 +321,7 @@ BarWidget {
             }
             return ""
           }
-          width: list.width
+          width: list.width - Style.space(12)
           height: Style.space(46)
           color: hover.hovered ? Qt.alpha(Commons.Color.popups.text, 0.055) : "transparent"
           HoverHandler { id: hover }
@@ -305,13 +357,14 @@ BarWidget {
                 Label { Layout.fillWidth: true; Layout.minimumWidth: 0; font.bold: true; text: item.desktop?.name || item.entry?.name || "" }
                 Muted {
                   text: strings.t(item.statusKey)
-                  color: item.statusKey === "idle" ? Commons.Color.popups.text : item.statusKey === "busy" ? Commons.Color.accent : Commons.Color.urgent
+                  color: !root.measured || item.statusKey === "idle" ? Commons.Color.popups.text : item.statusKey === "busy" ? Commons.Color.accent : Commons.Color.urgent
                 }
               }
               Muted { width: parent.width; text: item.entry?.title ?? "" }
             }
-            Label { Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: root.num(item.entry?.cpu ?? 0, 1) + "%" }
+            Label { visible: root.measured; Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: root.num(item.entry?.cpu ?? 0, 1) + "%" }
             Label {
+              visible: root.measured
               Layout.preferredWidth: Style.space(80)
               horizontalAlignment: Text.AlignRight
               readonly property real rss: item.entry?.rss ?? 0
@@ -319,10 +372,18 @@ BarWidget {
             }
             RowLayout {
               Layout.preferredWidth: Style.space(78)
+              visible: root.view !== "plugins"
               enabled: !action.running
               spacing: 0
-              Button { Layout.fillWidth: true; text: "×"; fontSize: Style.font.title; tooltipText: strings.t("close"); onClicked: root.act("close", item.entry) }
-              Button { Layout.fillWidth: true; text: "⏻"; tooltipText: strings.t("force"); foreground: Commons.Color.urgent; onClicked: root.target = item.entry }
+              Button {
+                visible: root.view === "services" || (root.view === "background" && !!item.entry?.manageable)
+                Layout.fillWidth: true
+                bordered: true
+                text: strings.t(root.view === "services" ? "restart" : "stop")
+                onClicked: root.target = item.entry
+              }
+              Button { visible: root.view === "apps"; Layout.fillWidth: true; text: "×"; fontSize: Style.font.title; tooltipText: strings.t("close"); onClicked: root.act("close", item.entry) }
+              Button { visible: root.view === "apps"; Layout.fillWidth: true; text: "⏻"; tooltipText: strings.t("force"); foreground: Commons.Color.urgent; onClicked: root.target = item.entry }
             }
           }
         }

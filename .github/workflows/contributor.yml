@@ -61,4 +61,4 @@ jobs:
           sudo apt-get install -y qt6-declarative-dev-tools
           for file in *.qml; do /usr/lib/qt6/bin/qmlformat "$file" >/dev/null; done
       - name: Test sampling and UI safety
-        run: python3 -m unittest test_monitor.TestDisk test_monitor.TestCache test_monitor.TestMonitor.test_markup
+        run: python3 -m unittest test_monitor.TestViews test_monitor.TestDisk test_monitor.TestCache test_monitor.TestMonitor.test_markup
