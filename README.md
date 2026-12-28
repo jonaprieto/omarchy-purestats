@@ -11,7 +11,7 @@ Close requests a normal window close. Force quit requires confirmation and kills
 Requires Omarchy Shell, Hyprland with Lua dispatchers and Python 3 on Linux.
 
 ```sh
-git clone https://github.com/jonaprieto/jonaprieto.purearch ~/.config/omarchy/plugins/jonaprieto.purearch
+git clone https://github.com/jonaprieto/omarchy-purestats.git ~/.config/omarchy/plugins/jonaprieto.purearch
 omarchy plugin validate ~/.config/omarchy/plugins/jonaprieto.purearch
 omarchy-shell shell reloadPlugins
 omarchy plugin enable jonaprieto.purearch --section right
