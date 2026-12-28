@@ -18,10 +18,43 @@ BarWidget {
   property bool popupOpen: false
   property var stats: null
   property string view: "apps"
-  readonly property bool measured: view === "apps" || view === "background"
+  readonly property bool measured: view !== "plugins"
+  property string sortKey: ""
+  property bool descending: true
+  property string filterKey: "cpu"
+  readonly property var displayed: {
+    if (!ready) return []
+    const rows = view === "all" ? stats.rows.filter(r => r[filterKey] > 0) : stats.rows.slice()
+    const field = sortKey
+    if (!field) return rows
+    const direction = descending ? -1 : 1
+    return rows.sort((a, b) => {
+      if (a[field] == null || b[field] == null)
+        return Number(a[field] == null) - Number(b[field] == null)
+      const diff = field === "name" ? a.name.localeCompare(b.name) : a[field] - b[field]
+      return direction * diff || a.key.localeCompare(b.key)
+    })
+  }
+  function sortBy(field) {
+    descending = sortKey === field ? !descending : field !== "name"
+    sortKey = field
+    list.positionViewAtBeginning()
+  }
+  function showConsumers(field) {
+    if (target) return
+    selectView("all")
+    filterKey = field
+    sortKey = field
+    descending = true
+    list.positionViewAtBeginning()
+  }
+  function arrow(field) {
+    return sortKey === field ? (descending ? " ↓" : " ↑") : ""
+  }
   readonly property bool ready: stats?.view === view
   function selectView(name) {
     if (view === name) return
+    sortKey = ""
     view = name
     list.positionViewAtBeginning()
     refresh()
@@ -56,7 +89,7 @@ BarWidget {
         if (!text.trim() || root.target) return
         const next = JSON.parse(text)
         // Keep existing rows under the same pointer while usage changes.
-        if (root.stats?.view === next.view && root.measured) {
+        if (root.stats?.view === next.view && !root.sortKey && (root.view === "apps" || root.view === "background")) {
           const order = new Map(root.stats.rows.map((r, i) => [r.key, i]))
           next.rows.sort((a,b) => (order.get(a.key) ?? 512) - (order.get(b.key) ?? 512))
         }
@@ -83,7 +116,7 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰓅"
-    tooltipText: "PureStats v1.5.0"
+    tooltipText: "PureStats v1.6.0"
     onPressed: {
       if (root.popupOpen) root.close()
       else { root.stats = null; root.change = ""; root.popupOpen = true; root.refresh() }
@@ -101,13 +134,20 @@ BarWidget {
     font.pixelSize: Style.font.bodySmall
   }
   component Metric: Column {
+    id: metric
+    property string field: ""
+    TapHandler {
+      enabled: !!metric.field && !root.target
+      onTapped: root.showConsumers(metric.field)
+    }
+    HoverHandler { enabled: !!metric.field && !root.target; cursorShape: Qt.PointingHandCursor }
     required property string caption
     required property string value
     required property real fraction
     Layout.fillWidth: true
     Layout.preferredWidth: 1
     spacing: Style.space(5)
-    Muted { width: parent.width; text: parent.caption; font.pixelSize: Style.font.caption }
+    Muted { width: parent.width; text: metric.caption; color: metric.field && root.view === "all" && root.filterKey === metric.field ? Commons.Color.accent : Commons.Color.popups.text; font.pixelSize: Style.font.caption }
     Label { text: parent.value; font.bold: true; font.pixelSize: Style.font.title; width: parent.width }
     Rectangle {
       width: parent.width
@@ -157,7 +197,7 @@ BarWidget {
         spacing: Style.space(8)
         Label { text: "󰓅"; color: Commons.Color.accent; font.pixelSize: Style.space(20) }
         Label { text: "PureStats"; font.bold: true; font.pixelSize: Style.font.title }
-        Muted { text: "v1.5.0"; Layout.fillWidth: true }
+        Muted { text: "v1.6.0"; Layout.fillWidth: true }
         Muted { text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : "" }
         Button {
           visible: !!root.stats?.canReclaim && !root.target
@@ -186,7 +226,8 @@ BarWidget {
         visible: !!root.stats
         spacing: Style.space(16)
         Metric {
-          caption: "CPU"
+          field: "cpu"
+          caption: "CPU ↗"
           value: root.num(root.stats?.cpu ?? 0, 1) + "%"
           fraction: (root.stats?.cpu ?? 0) / 100
         }
@@ -201,7 +242,8 @@ BarWidget {
           }
         }
         Metric {
-          caption: "RAM · " + root.num(root.stats?.memory ?? 0) + " GiB"
+          field: "rss"
+          caption: "RAM ↗ · " + root.num(root.stats?.memory ?? 0) + " GiB"
           value: root.num(root.stats?.ram ?? 0, 1) + " GiB"
           fraction: root.stats ? root.stats.ram / root.stats.memory : 0
         }
@@ -281,12 +323,29 @@ BarWidget {
         spacing: Style.space(8)
         Label {
           Layout.fillWidth: true
-          text: !root.ready ? strings.t("loading") : strings.t(root.view + "Heading").arg(root.num(list.count))
+          readonly property string headingKey: root.view === "all" ? root.filterKey : root.view
+          text: !root.ready ? strings.t("loading") : strings.t(headingKey + "Heading").arg(root.num(list.count)) + root.arrow("name")
           font.bold: true
+          TapHandler { onTapped: root.sortBy("name") }
+          HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
-        Muted { visible: root.measured; Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: "CPU" }
-        Muted { visible: root.measured; Layout.preferredWidth: Style.space(80); horizontalAlignment: Text.AlignRight; text: "RAM" }
-        Item { Layout.preferredWidth: Style.space(root.measured ? 90 : 12) }
+        Muted {
+          visible: root.measured
+          Layout.preferredWidth: Style.space(65)
+          horizontalAlignment: Text.AlignRight
+          text: "CPU" + root.arrow("cpu")
+          TapHandler { onTapped: root.sortBy("cpu") }
+          HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+        Muted {
+          visible: root.measured
+          Layout.preferredWidth: Style.space(80)
+          horizontalAlignment: Text.AlignRight
+          text: "RAM" + root.arrow("rss")
+          TapHandler { onTapped: root.sortBy("rss") }
+          HoverHandler { cursorShape: Qt.PointingHandCursor }
+        }
+        Item { Layout.preferredWidth: Style.space(root.view === "all" || !root.measured ? 12 : 90) }
       }
       ListView {
         id: list
@@ -294,7 +353,7 @@ BarWidget {
         width: parent.width
         height: Math.min(contentHeight, Style.space(506), Math.max(Style.space(46), popup.availableCardHeight - popup.verticalContentInset - y))
         clip: true
-        model: root.ready ? root.stats.rows.length : 0
+        model: root.displayed.length
         Controls.ScrollBar.vertical: Controls.ScrollBar {
           id: scrollbar
           policy: list.contentHeight > list.height ? Controls.ScrollBar.AlwaysOn : Controls.ScrollBar.AlwaysOff
@@ -310,7 +369,7 @@ BarWidget {
         delegate: Rectangle {
           id: item
           required property int index
-          readonly property var entry: root.stats?.rows[index] ?? null
+          readonly property var entry: root.displayed[index] ?? null
           readonly property string statusKey: root.pending === entry?.key ? "pending" : entry?.status ?? "idle"
           readonly property var desktop: entry && root.view === "apps" ? root.desktopIndex.get(entry.name.toLowerCase()) || DesktopEntries.heuristicLookup(entry.name) : null
           readonly property string iconUrl: {
@@ -357,22 +416,22 @@ BarWidget {
                 Label { Layout.fillWidth: true; Layout.minimumWidth: 0; font.bold: true; text: item.desktop?.name || item.entry?.name || "" }
                 Muted {
                   text: strings.t(item.statusKey)
-                  color: !root.measured || item.statusKey === "idle" ? Commons.Color.popups.text : item.statusKey === "busy" ? Commons.Color.accent : Commons.Color.urgent
+                  color: root.view === "services" || !root.measured || item.statusKey === "idle" ? Commons.Color.popups.text : item.statusKey === "busy" ? Commons.Color.accent : Commons.Color.urgent
                 }
               }
               Muted { width: parent.width; text: item.entry?.title ?? "" }
             }
-            Label { visible: root.measured; Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: root.num(item.entry?.cpu ?? 0, 1) + "%" }
+            Label { visible: root.measured; Layout.preferredWidth: Style.space(65); horizontalAlignment: Text.AlignRight; text: item.entry?.cpu == null ? "—" : item.entry.cpu > 0 && item.entry.cpu < 0.05 ? "<0.1%" : root.num(item.entry.cpu, 1) + "%" }
             Label {
               visible: root.measured
               Layout.preferredWidth: Style.space(80)
               horizontalAlignment: Text.AlignRight
               readonly property real rss: item.entry?.rss ?? 0
-              text: rss >= 1024 ? root.num(rss / 1024, 1) + " GiB" : root.num(rss) + " MiB"
+              text: item.entry?.rss == null ? "—" : rss >= 1024 ? root.num(rss / 1024, 1) + " GiB" : root.num(rss) + " MiB"
             }
             RowLayout {
               Layout.preferredWidth: Style.space(78)
-              visible: root.view !== "plugins"
+              visible: root.view !== "plugins" && root.view !== "all"
               enabled: !action.running
               spacing: 0
               Button {

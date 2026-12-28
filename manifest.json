@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "jonaprieto.purearch",
   "name": "PureStats",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "author": "jonaprieto",
   "description": "System usage, windows, background processes, bar widgets and running services",
   "kinds": ["bar-widget"],
