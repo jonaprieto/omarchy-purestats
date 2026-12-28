@@ -1,4 +1,4 @@
-# PureStats v1.2.0
+# PureStats v1.3.0
 
 Click the gauge beside Timer to see CPU, memory, home filesystem usage and a scrollable list of Hyprland windows. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
 

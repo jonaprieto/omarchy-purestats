@@ -68,7 +68,7 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰓅"
-    tooltipText: "PureStats v1.2.0"
+    tooltipText: "PureStats v1.3.0"
     onPressed: {
       if (root.popupOpen) root.close()
       else { root.stats = null; root.change = ""; root.popupOpen = true; root.refresh() }
@@ -112,6 +112,15 @@ BarWidget {
     height: 1
     color: Qt.alpha(Commons.Color.popups.text, 0.13)
   }
+  readonly property var desktopIndex: {
+    const result = new Map()
+    for (const app of DesktopEntries.applications.values) {
+      for (const key of [app.id, app.startupClass]) {
+        if (key) result.set(key.toLowerCase(), app)
+      }
+    }
+    return result
+  }
   function speed(value) {
     if (value == null) return "—"
     return value > 0 && value < 1 ? num(value * 1024) + " KiB/s" : num(value, 1) + " MiB/s"
@@ -133,7 +142,7 @@ BarWidget {
         spacing: Style.space(8)
         Label { text: "󰓅"; color: Commons.Color.accent; font.pixelSize: Style.space(20) }
         Label { text: "PureStats"; font.bold: true; font.pixelSize: Style.font.title }
-        Muted { text: "v1.2.0"; Layout.fillWidth: true }
+        Muted { text: "v1.3.0"; Layout.fillWidth: true }
         Muted { text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : "" }
         Button {
           visible: !!root.stats?.canReclaim && !root.target
@@ -242,7 +251,7 @@ BarWidget {
         id: list
         visible: !!root.stats && !root.target && count > 0
         width: parent.width
-        height: Math.min(contentHeight, Style.space(300), Math.max(Style.space(60), popup.availableCardHeight - popup.verticalContentInset - y))
+        height: Math.min(contentHeight, Style.space(276), Math.max(Style.space(46), popup.availableCardHeight - popup.verticalContentInset - y))
         clip: true
         model: root.stats?.rows.length ?? 0
         WheelScroll { flickable: list }
@@ -251,13 +260,17 @@ BarWidget {
           required property int index
           readonly property var entry: root.stats?.rows[index] ?? null
           readonly property string statusKey: root.pending === entry?.key ? "pending" : entry?.status ?? "idle"
-          readonly property var desktop: entry ? DesktopEntries.heuristicLookup(entry.name) : null
+          readonly property var desktop: entry ? root.desktopIndex.get(entry.name.toLowerCase()) || DesktopEntries.heuristicLookup(entry.name) : null
           readonly property string iconUrl: {
-            const name = desktop?.icon || entry?.name || ""
-            return /^[A-Za-z0-9_.-]+$/.test(name) ? Quickshell.iconPath(name, true) : ""
+            for (const name of [desktop?.icon, entry?.name, entry?.name.split(".").pop().toLowerCase()]) {
+              if (!name || !/^[A-Za-z0-9_.-]+$/.test(name)) continue
+              const icon = Quickshell.iconPath(name, true)
+              if (icon) return icon
+            }
+            return ""
           }
           width: list.width
-          height: Style.space(60)
+          height: Style.space(46)
           color: hover.hovered ? Qt.alpha(Commons.Color.popups.text, 0.055) : "transparent"
           HoverHandler { id: hover }
           Rule {}
@@ -265,7 +278,7 @@ BarWidget {
             anchors.fill: parent
             spacing: Style.space(8)
             Rectangle {
-              Layout.preferredWidth: Style.space(28)
+              Layout.preferredWidth: Style.space(26)
               Layout.preferredHeight: Layout.preferredWidth
               radius: Style.space(6)
               color: logo.status === Image.Ready ? "transparent" : Qt.alpha(Commons.Color.accent, 0.12)
@@ -286,7 +299,7 @@ BarWidget {
             Column {
               Layout.fillWidth: true
               Layout.minimumWidth: 0
-              spacing: Style.space(3)
+              spacing: Style.space(1)
               RowLayout {
                 width: parent.width
                 Label { Layout.fillWidth: true; Layout.minimumWidth: 0; font.bold: true; text: item.desktop?.name || item.entry?.name || "" }
