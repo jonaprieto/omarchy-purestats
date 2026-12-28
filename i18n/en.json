@@ -1,0 +1,1 @@
+{"apps":"Open windows","idle":"Idle","busy":"Active","waiting":"I/O wait","stopped":"Stopped","pending":"Still open","close":"Close","force":"Force quit","cancel":"Cancel","warn":"Quit PID %1 and all its windows? Unsaved work will be lost.","error":"Operation failed. Check the window and try again.","disk":"Storage","loading":"Reading system usage…"}
