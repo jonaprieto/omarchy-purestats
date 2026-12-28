@@ -51,6 +51,19 @@ def act(action, key):
     raise ValueError('Window changed')
 
 
+def app_slice():
+    uid = os.getuid()
+    return Path(f'/sys/fs/cgroup/user.slice/user-{uid}.slice/user@{uid}.service/app.slice')
+
+
+def reclaim(group, amount=512 * 2**20):
+    # File-backed pages only. Never retry with a policy that allows swapping.
+    try:
+        (group / 'memory.reclaim').write_text(f'{amount} swappiness=0')
+    except BlockingIOError:
+        pass  # EAGAIN means the kernel reclaimed less than requested.
+
+
 def cpu():
     ticks = list(map(int, Path('/proc/stat').read_text().splitlines()[0].split()[1:9]))
     return sum(ticks), ticks[3] + ticks[4]
@@ -84,7 +97,8 @@ def sample():
                          cpu=min(100, delta * 100 / elapsed), rss=rss))
     mem = {line.split(':')[0]: int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()}
     disk = shutil.disk_usage(Path.home())
-    return dict(cpu=max(0, 100 * (1 - (rest - idle) / elapsed)),
+    rows.sort(key=lambda r: -r['rss'])
+    return dict(canReclaim=os.access(app_slice() / 'memory.reclaim', os.W_OK), cpu=max(0, 100 * (1 - (rest - idle) / elapsed)),
                 ram=(mem['MemTotal'] - mem['MemAvailable']) / 2**20,
                 memory=mem['MemTotal'] / 2**20, used=disk.used / 2**30,
                 disk=disk.total / 2**30, rows=rows)
@@ -93,5 +107,7 @@ def sample():
 if __name__ == '__main__':
     if len(sys.argv) == 1:
         print(json.dumps(sample()))
+    elif sys.argv[1:] == ['reclaim']:
+        reclaim(app_slice())
     else:
         act(*sys.argv[1:])

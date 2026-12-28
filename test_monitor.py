@@ -16,7 +16,7 @@ class TestMonitor(unittest.TestCase):
         qml = monitor.Path('BarWidget.qml').read_text()
         self.assertIn('textFormat: Text.PlainText', qml)
         self.assertEqual([s.strip() for s in qml.splitlines() if 'tooltipText:' in s],
-                         ['tooltipText: "PureArch v1.0.0"'])
+                         ['tooltipText: "PureArch v1.1.0"'])
 
     def test_disposable_windows(self):
         for action in ['close', 'force']:
@@ -30,3 +30,11 @@ class TestMonitor(unittest.TestCase):
                 result = child.wait(timeout=3)
                 if action == 'force':
                     self.assertEqual(result, -9)
+
+class TestCache(unittest.TestCase):
+    def test_file_cache_only(self):
+        from tempfile import TemporaryDirectory
+        with TemporaryDirectory() as tmp:
+            group = monitor.Path(tmp)
+            monitor.reclaim(group)
+            self.assertEqual((group / 'memory.reclaim').read_text(), '536870912 swappiness=0')

@@ -1,1 +1,20 @@
-{"apps":"Ventanas abiertas","idle":"Inactivo","busy":"Activo","waiting":"Espera de E/S","stopped":"Detenido","pending":"Sigue abierta","close":"Cerrar","force":"Forzar salida","cancel":"Cancelar","warn":"¿Terminar PID %1 y todas sus ventanas? Se perderán los cambios sin guardar.","error":"Error. Revisa la ventana e inténtalo de nuevo.","disk":"Disco","loading":"Consultando el sistema…"}
+{
+  "apps": "Ventanas abiertas",
+  "idle": "Inactivo",
+  "busy": "Activo",
+  "waiting": "Espera de E/S",
+  "stopped": "Detenido",
+  "pending": "Sigue abierta",
+  "close": "Cerrar",
+  "force": "Forzar salida",
+  "cancel": "Cancelar",
+  "warn": "¿Terminar PID %1 y todas sus ventanas? Se perderán los cambios sin guardar.",
+  "error": "Error. Revisa la ventana e inténtalo de nuevo.",
+  "disk": "Disco",
+  "loading": "Consultando el sistema…",
+  "purge": "Liberar caché",
+  "hint": "Recupera hasta 512 MiB de caché de archivos sin cerrar apps. La próxima lectura puede tardar más.",
+  "delta": "Cambio de RAM disponible: %1 MiB",
+  "available": "Disponible: %1 GiB",
+  "working": "Liberando…"
+}

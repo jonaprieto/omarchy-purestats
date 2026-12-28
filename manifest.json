@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "jonaprieto.purearch",
   "name": "PureArch",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "jonaprieto",
   "description": "System usage and open windows",
   "kinds": ["bar-widget"],

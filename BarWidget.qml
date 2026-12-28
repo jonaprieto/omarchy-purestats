@@ -15,6 +15,9 @@ BarWidget {
   property var stats: null
   property var target: null
   property string pending: ""
+  property bool skipSample: false
+  property real baseline: -1
+  property string change: ""
   property bool failed: false
   function close() { popupOpen = false; target = null }
   function refresh() {
@@ -35,14 +38,27 @@ BarWidget {
     command: ["python3", root.helper]
     stdout: StdioCollector {
       onStreamFinished: {
-        if (text.trim() && !root.target) root.stats = JSON.parse(text)
+        if (root.skipSample) { root.skipSample = false; return }
+        if (!text.trim() || root.target) return
+        const next = JSON.parse(text)
+        // Keep existing rows under the same pointer while usage changes.
+        if (root.stats) {
+          const order = new Map(root.stats.rows.map((r, i) => [r.key, i]))
+          next.rows.sort((a,b) => (order.get(a.key) ?? 512) - (order.get(b.key) ?? 512))
+        }
+        root.stats = next
+        if (root.baseline >= 0 && !action.running && !root.failed) {
+          const diff = Math.round((root.baseline - next.ram) * 1024)
+          root.change = (diff > 0 ? "+" : "") + root.num(diff)
+          root.baseline = -1
+        }
       }
     }
     onExited: code => { if (code !== 0) root.stats = null }
   }
   Process {
     id: action
-    onExited: code => { root.failed = code !== 0; root.refresh() }
+    onExited: code => { root.failed = code !== 0; if (root.failed) root.baseline = -1; root.refresh() }
   }
   Timer { interval: 2000; running: root.popupOpen && !root.target; repeat: true; onTriggered: root.refresh() }
   WidgetButton {
@@ -50,10 +66,10 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰓅"
-    tooltipText: "PureArch v1.0.0"
+    tooltipText: "PureArch v1.1.0"
     onPressed: {
       if (root.popupOpen) root.close()
-      else { root.popupOpen = true; root.refresh() }
+      else { root.stats = null; root.change = ""; root.popupOpen = true; root.refresh() }
     }
   }
   component Label: Text {
@@ -75,7 +91,7 @@ BarWidget {
       id: body
       width: parent.width
       spacing: Style.space(10)
-      Label { text: "PureArch   v1.0.0"; font.bold: true; font.pixelSize: Style.font.subtitle }
+      Label { text: "PureArch   v1.1.0"; font.bold: true; font.pixelSize: Style.font.subtitle }
       Row {
         width: parent.width
         spacing: Style.space(10)
@@ -110,6 +126,35 @@ BarWidget {
             }
           }
         }
+      }
+      Row {
+        visible: !!root.stats && !root.target
+        spacing: Style.space(10)
+        Button {
+          visible: root.stats?.canReclaim ?? false
+          enabled: !action.running && root.baseline < 0
+          bordered: true
+          text: strings.t(root.baseline >= 0 ? "working" : "purge")
+          onClicked: {
+            root.failed = false
+            root.change = ""
+            root.skipSample = reader.running
+            root.baseline = root.stats.ram
+            action.command = ["python3", root.helper, "reclaim"]
+            action.running = true
+          }
+        }
+        Label {
+          anchors.verticalCenter: parent.verticalCenter
+          text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : ""
+        }
+      }
+      Label {
+        visible: !!root.stats?.canReclaim && !root.target
+        width: parent.width
+        wrapMode: Text.Wrap
+        opacity: 0.75
+        text: root.change ? strings.t("delta").arg(root.change) : strings.t("hint")
       }
       Label {
         text: root.stats ? strings.t("apps") + "  " + root.num(root.stats.rows.length) : reader.running ? strings.t("loading") : strings.t("error")
