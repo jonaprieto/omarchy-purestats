@@ -16,7 +16,7 @@ class TestMonitor(unittest.TestCase):
         qml = monitor.Path('BarWidget.qml').read_text()
         self.assertIn('textFormat: Text.PlainText', qml)
         self.assertEqual([s.strip() for s in qml.splitlines() if "tooltipText:" in s and not any(k in s for k in ('tooltipText: strings.t("hint")', 'tooltipText: strings.t("close")', 'tooltipText: strings.t("force")'))],
-                         ['tooltipText: "PureStats v1.2.0"'])
+                         ['tooltipText: "PureStats v1.3.0"'])
 
     def test_disposable_windows(self):
         for action in ['close', 'force']:
