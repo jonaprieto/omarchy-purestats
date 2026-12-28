@@ -1,5 +1,5 @@
 {
-  "apps": "Ventanas abiertas",
+  "apps": "Ventanas",
   "idle": "Inactivo",
   "busy": "Activo",
   "waiting": "Espera de E/S",
@@ -9,7 +9,7 @@
   "force": "Forzar salida",
   "cancel": "Cancelar",
   "warn": "¿Terminar PID %1 y todas sus ventanas? Se perderán los cambios sin guardar.",
-  "error": "Error. Revisa la ventana e inténtalo de nuevo.",
+  "error": "La acción falló. Comprueba los permisos y si el proceso sigue activo.",
   "disk": "Disco",
   "loading": "Consultando el sistema…",
   "purge": "Liberar caché",
@@ -20,5 +20,21 @@
   "sleep": "Reposo",
   "read": "Lectura",
   "write": "Escritura",
-  "empty": "Sin ventanas abiertas"
+  "background": "Segundo plano",
+  "plugins": "Plugins",
+  "services": "Servicios",
+  "appsHeading": "Ventanas abiertas · %1",
+  "backgroundHeading": "Procesos sin ventana · %1",
+  "pluginsHeading": "Widgets configurados · %1 · Recursos compartidos en Quickshell",
+  "servicesHeading": "Servicios en ejecución · %1",
+  "system": "Sistema",
+  "user": "Usuario",
+  "configured": "Configurado",
+  "unavailable": "Sin acceso a %1",
+  "stop": "Detener",
+  "terminate": "Terminar",
+  "restart": "Reiniciar",
+  "processWarn": "¿Detener el PID %1? Prueba primero Terminar. Forzar la salida puede perder cambios sin guardar.",
+  "restartWarn": "¿Reiniciar %1? Se pueden interrumpir conexiones y aplicaciones dependientes.",
+  "acting": "En curso…"
 }

@@ -1,5 +1,5 @@
 {
-  "apps": "Open windows",
+  "apps": "Windows",
   "idle": "Idle",
   "busy": "Active",
   "waiting": "I/O wait",
@@ -9,7 +9,7 @@
   "force": "Force quit",
   "cancel": "Cancel",
   "warn": "Quit PID %1 and all its windows? Unsaved work will be lost.",
-  "error": "Operation failed. Check the window and try again.",
+  "error": "Action failed. Check permissions and whether the target is still running.",
   "disk": "Disk",
   "loading": "Reading system usage…",
   "purge": "Purge cache",
@@ -20,5 +20,21 @@
   "sleep": "Asleep",
   "read": "Read",
   "write": "Write",
-  "empty": "No open windows"
+  "background": "Background",
+  "plugins": "Plugins",
+  "services": "Services",
+  "appsHeading": "Open windows · %1",
+  "backgroundHeading": "Processes without windows · %1",
+  "pluginsHeading": "Configured widgets · %1 · Shared Quickshell resources",
+  "servicesHeading": "Running services · %1",
+  "system": "System",
+  "user": "User",
+  "configured": "Configured",
+  "unavailable": "Unavailable · %1",
+  "stop": "Stop",
+  "terminate": "Terminate",
+  "restart": "Restart",
+  "processWarn": "Stop PID %1? Try Terminate first. Force quit can lose unsaved work.",
+  "restartWarn": "Restart %1? Connections and dependent applications may be interrupted.",
+  "acting": "Working…"
 }

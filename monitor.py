@@ -26,7 +26,40 @@ def identity(w, start):
     return f"{w['address']}:{w['stableId']}:{w['pid']}:{start}"
 
 
+def manageable(pid, name):
+    return (pid > 1 and pid not in (os.getpid(), os.getppid())
+            and name.lower() not in {'systemd', 'hyprland', 'quickshell', 'qs', 'omarchy-shell'})
+
+
+def signal_background(action, key):
+    pid_text, start = key.split(':')
+    pid = int(pid_text)
+    fd = os.pidfd_open(pid)
+    try:
+        path = Path(f'/proc/{pid}')
+        name = (path / 'comm').read_text(errors='replace').rstrip()
+        if (not manageable(pid, name) or path.stat().st_uid != os.getuid()
+                or process(pid)[0] != start or any(w['pid'] == pid for w in clients())):
+            raise ValueError('Process changed or protected')
+        sig = {'terminate': signal.SIGTERM, 'kill': signal.SIGKILL}[action]
+        signal.pidfd_send_signal(fd, sig)
+    finally:
+        os.close(fd)
+
+
+def restart_service(key):
+    scope, unit = key.split(':', 1)
+    if scope not in ('user', 'system') or not any(r['key'] == key for r in services()[0]):
+        raise ValueError('Service no longer running')
+    subprocess.run(['systemctl', '--' + scope, '--no-ask-password', 'try-restart', '--', unit],
+                   check=True, timeout=90)
+
+
 def act(action, key):
+    if action in ('terminate', 'kill'):
+        return signal_background(action, key)
+    if action == 'restart':
+        return restart_service(key)
     for w in clients():
         pid = int(w['pid'])
         if pid <= 1 or not re.fullmatch('0x[0-9a-f]+', w['address']):
@@ -109,39 +142,102 @@ def rates(first, last, seconds):
             / 2048 / seconds for i in (0, 1)]
 
 
-def sample():
-    windows = clients()
+def background_pids(windows):
+    excluded = {w['pid'] for w in windows} | {os.getpid()}
+    for path in Path('/proc').glob('[0-9]*'):
+        pid = int(path.name)
+        try:
+            if pid not in excluded and path.stat().st_uid == os.getuid():
+                yield pid
+        except OSError:
+            continue
+
+
+def services():
+    rows, errors = [], []
+    for scope in ('system', 'user'):
+        try:
+            output = subprocess.check_output(
+                ['systemctl', '--' + scope, 'list-units', '--type=service',
+                 '--state=running', '--no-legend', '--plain', '--no-pager', '--full'],
+                timeout=2, text=True, errors='replace', env={**os.environ, 'SYSTEMD_COLORS': '0'})
+        except (OSError, subprocess.SubprocessError):
+            errors.append(scope)
+            continue
+        for line in output.splitlines():
+            fields = line.split(None, 4)
+            if len(fields) >= 4 and fields[3] == 'running':
+                unit = fields[0]
+                rows.append(dict(key=scope + ':' + unit, name=unit.removesuffix('.service'),
+                                 title=fields[4] if len(fields) > 4 else unit, status=scope))
+    return sorted(rows, key=lambda row: row['name'].lower()), errors
+
+
+def plugins():
+    base = Path.home() / '.config/omarchy'
+    layout = json.loads((base / 'shell.json').read_text())['bar']['layout']
+    ids = {item.get('id') if isinstance(item, dict) else item
+           for section in layout.values() if isinstance(section, list) for item in section}
+    names = {}
+    for path in (base / 'plugins').glob('*/manifest.json'):
+        try:
+            info = json.loads(path.read_text())
+            names[info['id']] = info['name']
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return [dict(key=i, name=names.get(i, i.split('.')[-1].capitalize()),
+                 title=i, status='configured')
+            for i in sorted(i for i in ids if isinstance(i, str))]
+
+
+def sample(view='apps'):
+    windows = clients() if view in ('apps', 'background') else []
     before = {}
     disks = counters()
     started = time.monotonic()
     total, idle = cpu()
-    for w in windows:
+    pids = background_pids(windows) if view == 'background' else {w['pid'] for w in windows}
+    for pid in pids:
         try:
-            before[w['pid']] = process(w['pid'])
+            before[pid] = process(pid)
         except OSError:
             pass
     time.sleep(.45)
     end, rest = cpu()
     read, write = rates(disks, counters(), time.monotonic() - started)
     elapsed = max(1, end - total)
-    rows = []
-    for w in windows:
+    rows, errors = [], []
+    entries = (dict(pid=pid) for pid in before) if view == 'background' else windows
+    for w in entries:
         pid = w['pid']
         try:
+            if view == 'background':
+                name = Path(f'/proc/{pid}/comm').read_text(errors='replace').rstrip()
             start, ticks, rss, state = process(pid)
         except OSError:
             continue
-        if pid not in before or before[pid][0] != start:
+        if pid not in before or before[pid][0] != start or state == 'Z':
             continue
         delta = max(0, ticks - before[pid][1])
         status = 'stopped' if state in 'Tt' else 'waiting' if state == 'D' else 'busy' if delta else 'idle'
-        rows.append(dict(key=identity(w, start), name=str(w['class'] or pid)[:80],
-                         title=str(w['title'])[:160], pid=pid, status=status,
+        if view == 'background':
+            key, title = f'{pid}:{start}', f'PID {pid}'
+        else:
+            key, name, title = identity(w, start), str(w['class'] or pid)[:80], str(w['title'])[:160]
+        rows.append(dict(key=key, name=name, title=title, pid=pid, status=status,
+                         manageable=manageable(pid, name),
                          cpu=min(100, delta * 100 / elapsed), rss=rss))
+    rows.sort(key=lambda r: -r['rss'])
+    if view == 'services':
+        rows, errors = services()
+    elif view == 'plugins':
+        try:
+            rows = plugins()
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            rows, errors = [], ['plugins']
     mem = {line.split(':')[0]: int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()}
     disk = shutil.disk_usage(Path.home())
-    rows.sort(key=lambda r: -r['rss'])
-    return dict(gpus=gpu_load(), read=read, write=write,
+    return dict(view=view, errors=errors, gpus=gpu_load(), read=read, write=write,
                 canReclaim=os.access(app_slice() / 'memory.reclaim', os.W_OK), cpu=max(0, 100 * (1 - (rest - idle) / elapsed)),
                 ram=(mem['MemTotal'] - mem['MemAvailable']) / 2**20,
                 memory=mem['MemTotal'] / 2**20, used=disk.used / 2**30,
@@ -151,6 +247,8 @@ def sample():
 if __name__ == '__main__':
     if len(sys.argv) == 1:
         print(json.dumps(sample()))
+    elif len(sys.argv) == 2 and sys.argv[1] in ('apps', 'background', 'plugins', 'services'):
+        print(json.dumps(sample(sys.argv[1])))
     elif sys.argv[1:] == ['reclaim']:
         reclaim(app_slice())
     else:
