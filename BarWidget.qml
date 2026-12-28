@@ -16,7 +16,7 @@ BarWidget {
   property var target: null
   property string pending: ""
   property bool skipSample: false
-  property real baseline: -1
+  property real ramBefore: -1
   property string change: ""
   property bool failed: false
   function close() { popupOpen = false; target = null }
@@ -47,10 +47,10 @@ BarWidget {
           next.rows.sort((a,b) => (order.get(a.key) ?? 512) - (order.get(b.key) ?? 512))
         }
         root.stats = next
-        if (root.baseline >= 0 && !action.running && !root.failed) {
-          const diff = Math.round((root.baseline - next.ram) * 1024)
+        if (root.ramBefore >= 0 && !action.running && !root.failed) {
+          const diff = Math.round((root.ramBefore - next.ram) * 1024)
           root.change = (diff > 0 ? "+" : "") + root.num(diff)
-          root.baseline = -1
+          root.ramBefore = -1
         }
       }
     }
@@ -58,7 +58,7 @@ BarWidget {
   }
   Process {
     id: action
-    onExited: code => { root.failed = code !== 0; if (root.failed) root.baseline = -1; root.refresh() }
+    onExited: code => { root.failed = code !== 0; if (root.failed) root.ramBefore = -1; root.refresh() }
   }
   Timer { interval: 2000; running: root.popupOpen && !root.target; repeat: true; onTriggered: root.refresh() }
   WidgetButton {
@@ -132,14 +132,14 @@ BarWidget {
         spacing: Style.space(10)
         Button {
           visible: root.stats?.canReclaim ?? false
-          enabled: !action.running && root.baseline < 0
+          enabled: !action.running && root.ramBefore < 0
           bordered: true
-          text: strings.t(root.baseline >= 0 ? "working" : "purge")
+          text: strings.t(root.ramBefore >= 0 ? "working" : "purge")
           onClicked: {
             root.failed = false
             root.change = ""
             root.skipSample = reader.running
-            root.baseline = root.stats.ram
+            root.ramBefore = root.stats.ram
             action.command = ["python3", root.helper, "reclaim"]
             action.running = true
           }
