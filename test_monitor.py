@@ -16,7 +16,7 @@ class TestMonitor(unittest.TestCase):
         qml = monitor.Path('BarWidget.qml').read_text()
         self.assertIn('textFormat: Text.PlainText', qml)
         self.assertEqual([s.strip() for s in qml.splitlines() if "tooltipText:" in s and not any(k in s for k in ('tooltipText: strings.t("hint")', 'tooltipText: strings.t("close")', 'tooltipText: strings.t("force")'))],
-                         ['tooltipText: "PureStats v1.5.0"'])
+                         ['tooltipText: "PureStats v1.6.0"'])
 
     def test_disposable_windows(self):
         for action in ['close', 'force']:
@@ -98,3 +98,23 @@ class TestViews(unittest.TestCase):
             monitor.act('restart', key)
             self.assertIn('--user', run.call_args.args[0])
             self.assertEqual(run.call_args.args[0][-3:], ['try-restart', '--', 'demo.service'])
+
+    def test_service_usage(self):
+        user = f'/user.slice/user@{monitor.os.getuid()}.service/app.slice/'
+        self.assertIsNone(monitor.service_key(user + 'terminal.scope'))
+        self.assertEqual(monitor.service_key(user + 'demo.service'), 'user:demo.service')
+        self.assertEqual(monitor.service_key('/system.slice/demo.service'), 'system:demo.service')
+        units = [dict(key='user:demo.service'), dict(key='system:demo.service')]
+        rows = [dict(service='system:demo.service', cpu=2, rss=50),
+                dict(service='system:demo.service', cpu=3, rss=20)]
+        monitor.service_usage(units, rows)
+        self.assertNotIn('cpu', units[0])
+        self.assertEqual((units[1]['cpu'], units[1]['rss']), (5, 70))
+
+    def test_global_unique_pid(self):
+        pid = monitor.os.getpid()
+        windows = [{'pid': pid, 'class': 'Demo'}] * 2
+        with patch('monitor.clients', return_value=windows), patch('monitor.os.getpid', return_value=-1):
+            rows = [r for r in monitor.sample('all')['rows'] if r['pid'] == pid]
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['name'], 'Demo')

@@ -190,13 +190,47 @@ def plugins():
             for i in sorted(i for i in ids if isinstance(i, str))]
 
 
+def service_key(cgroup):
+    # A user manager also contains ordinary app scopes, not just services.
+    scope = 'system'
+    for part in cgroup.strip().split('/'):
+        if part == f'user@{os.getuid()}.service':
+            scope = 'user'
+        elif part.startswith('user@') and part.endswith('.service'):
+            return None
+        elif part.endswith('.service'):
+            return f'{scope}:{part}'
+    return None
+
+
+def process_service(pid):
+    try:
+        return service_key(Path(f'/proc/{pid}/cgroup').read_text(errors='replace'))
+    except OSError:
+        return None
+
+
+def service_usage(units, processes):
+    by_key = {unit['key']: unit for unit in units}
+    for row in processes:
+        unit = by_key.get(row.get('service'))
+        if unit is not None:
+            for metric in ('cpu', 'rss'):
+                unit[metric] = unit.get(metric, 0) + row[metric]
+    return units
+
+
 def sample(view='apps'):
-    windows = clients() if view in ('apps', 'background') else []
+    windows = clients() if view in ('apps', 'background', 'all') else []
+    owners = {w['pid']: w['class'] for w in windows}
+    system_wide = view in ('all', 'services')
     before = {}
     disks = counters()
     started = time.monotonic()
     total, idle = cpu()
     pids = background_pids(windows) if view == 'background' else {w['pid'] for w in windows}
+    if system_wide:
+        pids = (int(p.name) for p in Path('/proc').glob('[0-9]*') if int(p.name) != os.getpid())
     for pid in pids:
         try:
             before[pid] = process(pid)
@@ -207,11 +241,12 @@ def sample(view='apps'):
     read, write = rates(disks, counters(), time.monotonic() - started)
     elapsed = max(1, end - total)
     rows, errors = [], []
-    entries = (dict(pid=pid) for pid in before) if view == 'background' else windows
+    entries = (dict(pid=pid) for pid in before) if system_wide or view == 'background' else windows
     for w in entries:
         pid = w['pid']
         try:
-            if view == 'background':
+            service = process_service(pid) if system_wide else None
+            if system_wide or view == 'background':
                 name = Path(f'/proc/{pid}/comm').read_text(errors='replace').rstrip()
             start, ticks, rss, state = process(pid)
         except OSError:
@@ -220,16 +255,22 @@ def sample(view='apps'):
             continue
         delta = max(0, ticks - before[pid][1])
         status = 'stopped' if state in 'Tt' else 'waiting' if state == 'D' else 'busy' if delta else 'idle'
-        if view == 'background':
+        if system_wide or view == 'background':
             key, title = f'{pid}:{start}', f'PID {pid}'
+            if owners.get(pid):
+                title += ' · ' + name
+                name = str(owners[pid])[:80]
+            if service:
+                title += ' · ' + service
         else:
             key, name, title = identity(w, start), str(w['class'] or pid)[:80], str(w['title'])[:160]
         rows.append(dict(key=key, name=name, title=title, pid=pid, status=status,
-                         manageable=manageable(pid, name),
+                         service=service, manageable=manageable(pid, name),
                          cpu=min(100, delta * 100 / elapsed), rss=rss))
     rows.sort(key=lambda r: -r['rss'])
     if view == 'services':
-        rows, errors = services()
+        units, errors = services()
+        rows = service_usage(units, rows)
     elif view == 'plugins':
         try:
             rows = plugins()
@@ -247,7 +288,7 @@ def sample(view='apps'):
 if __name__ == '__main__':
     if len(sys.argv) == 1:
         print(json.dumps(sample()))
-    elif len(sys.argv) == 2 and sys.argv[1] in ('apps', 'background', 'plugins', 'services'):
+    elif len(sys.argv) == 2 and sys.argv[1] in ('apps', 'background', 'plugins', 'services', 'all'):
         print(json.dumps(sample(sys.argv[1])))
     elif sys.argv[1:] == ['reclaim']:
         reclaim(app_slice())

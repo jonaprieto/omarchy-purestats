@@ -36,5 +36,7 @@
   "restart": "Reiniciar",
   "processWarn": "¿Detener el PID %1? Prueba primero Terminar. Forzar la salida puede perder cambios sin guardar.",
   "restartWarn": "¿Reiniciar %1? Se pueden interrumpir conexiones y aplicaciones dependientes.",
-  "acting": "En curso…"
+  "acting": "En curso…",
+  "cpuHeading": "Todos · Uso de CPU · %1",
+  "rssHeading": "Todos · Uso de RAM · %1"
 }

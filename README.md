@@ -1,6 +1,10 @@
-# PureStats v1.5.0
+# PureStats v1.6.0
 
 Click the gauge beside Timer to see CPU, memory, home filesystem usage and four scrollable views. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
+
+Click CPU or RAM in the summary to rank all readable processes with nonzero usage, including system processes. Each PID appears once with its window class or systemd service where available. This view is read-only. Select a tab to return. Click the list heading to sort by name, or CPU or RAM to sort by usage. Click again to reverse. The ranking updates with every sample.
+
+Services sums CPU and resident memory across sampled members of each matching cgroup. A dash means no matching measurement. Shared pages can count toward multiple processes, so RSS totals can exceed physical RAM.
 
 Background shows current-user processes without a mapped Hyprland window, including helpers and child processes. Plugins lists unique widgets configured in the bar layout, including built-ins. Configuration does not prove a widget loaded. Quickshell shares CPU and memory across widgets. Services lists running system and user systemd services, including PostgreSQL when running as a service. Plugins is read-only. Background offers SIGTERM and SIGKILL after confirmation. Services can restart running units through systemd, subject to permissions. Restarting services can interrupt connections or the desktop session. Arbitrary processes cannot be relaunched reliably. The list shows up to eleven rows with a draggable scrollbar when needed.
 

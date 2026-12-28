@@ -36,5 +36,7 @@
   "restart": "Restart",
   "processWarn": "Stop PID %1? Try Terminate first. Force quit can lose unsaved work.",
   "restartWarn": "Restart %1? Connections and dependent applications may be interrupted.",
-  "acting": "Working…"
+  "acting": "Working…",
+  "cpuHeading": "All · CPU usage · %1",
+  "rssHeading": "All · RAM usage · %1"
 }
