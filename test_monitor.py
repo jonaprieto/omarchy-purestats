@@ -16,7 +16,7 @@ class TestMonitor(unittest.TestCase):
         qml = monitor.Path('BarWidget.qml').read_text()
         self.assertIn('textFormat: Text.PlainText', qml)
         self.assertEqual([s.strip() for s in qml.splitlines() if "tooltipText:" in s and not any(k in s for k in ('tooltipText: strings.t("hint")', 'tooltipText: strings.t("close")', 'tooltipText: strings.t("force")'))],
-                         ['tooltipText: "PureStats v1.6.0"'])
+                         ['tooltipText: "PureStats v1.7.0"'])
 
     def test_disposable_windows(self):
         for action in ['close', 'force']:
@@ -49,6 +49,10 @@ class TestDisk(unittest.TestCase):
 
 
 class TestViews(unittest.TestCase):
+    def test_uptime(self):
+        self.assertAlmostEqual(monitor.sample('plugins')['uptime'],
+                               time.clock_gettime(time.CLOCK_BOOTTIME), delta=2)
+
     def test_services_partial_failure(self):
         units = 'postgresql.service loaded active running PostgreSQL database server\n'
         with patch('monitor.subprocess.check_output', side_effect=[units, OSError()]):

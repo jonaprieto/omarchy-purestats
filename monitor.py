@@ -278,7 +278,8 @@ def sample(view='apps'):
             rows, errors = [], ['plugins']
     mem = {line.split(':')[0]: int(line.split()[1]) for line in Path('/proc/meminfo').read_text().splitlines()}
     disk = shutil.disk_usage(Path.home())
-    return dict(view=view, errors=errors, gpus=gpu_load(), read=read, write=write,
+    uptime = float(Path('/proc/uptime').read_text().split()[0])
+    return dict(view=view, errors=errors, uptime=uptime, gpus=gpu_load(), read=read, write=write,
                 canReclaim=os.access(app_slice() / 'memory.reclaim', os.W_OK), cpu=max(0, 100 * (1 - (rest - idle) / elapsed)),
                 ram=(mem['MemTotal'] - mem['MemAvailable']) / 2**20,
                 memory=mem['MemTotal'] / 2**20, used=disk.used / 2**30,

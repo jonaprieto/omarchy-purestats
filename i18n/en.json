@@ -19,6 +19,7 @@
   "working": "Reclaiming…",
   "sleep": "Asleep",
   "read": "Read",
+  "uptime": "Uptime",
   "write": "Write",
   "background": "Background",
   "plugins": "Plugins",
