@@ -116,7 +116,7 @@ BarWidget {
     anchors.fill: parent
     bar: root.bar
     text: "󰓅"
-    tooltipText: "PureStats v1.6.0"
+    tooltipText: "PureStats v1.7.0"
     onPressed: {
       if (root.popupOpen) root.close()
       else { root.stats = null; root.change = ""; root.popupOpen = true; root.refresh() }
@@ -180,6 +180,13 @@ BarWidget {
     if (value == null) return "—"
     return value > 0 && value < 1 ? num(value * 1024) + " KiB/s" : num(value, 1) + " MiB/s"
   }
+  function duration(seconds) {
+    const minutes = Math.floor(seconds / 60)
+    const days = Math.floor(minutes / 1440)
+    const hours = Math.floor(minutes / 60) % 24
+    if (days) return num(days) + "d " + num(hours) + "h"
+    return (hours ? num(hours) + "h " : "") + num(minutes % 60) + "m"
+  }
   PopupCard {
     id: popup
     anchorItem: root
@@ -197,7 +204,7 @@ BarWidget {
         spacing: Style.space(8)
         Label { text: "󰓅"; color: Commons.Color.accent; font.pixelSize: Style.space(20) }
         Label { text: "PureStats"; font.bold: true; font.pixelSize: Style.font.title }
-        Muted { text: "v1.6.0"; Layout.fillWidth: true }
+        Muted { text: "v1.7.0"; Layout.fillWidth: true }
         Muted { text: root.stats ? strings.t("available").arg(root.num(root.stats.memory - root.stats.ram, 1)) : "" }
         Button {
           visible: !!root.stats?.canReclaim && !root.target
@@ -266,10 +273,12 @@ BarWidget {
           spacing: Style.space(8)
           Label { text: "↓"; color: Commons.Color.accent }
           Muted { text: strings.t("read") }
-          Label { text: root.speed(root.stats?.read); Layout.fillWidth: true }
+          Label { text: root.speed(root.stats?.read); Layout.preferredWidth: Style.space(90) }
           Label { text: "↑"; color: Commons.Color.accent }
           Muted { text: strings.t("write") }
-          Label { text: root.speed(root.stats?.write) }
+          Label { text: root.speed(root.stats?.write); Layout.fillWidth: true }
+          Muted { text: strings.t("uptime") }
+          Label { text: root.duration(root.stats?.uptime ?? 0) }
         }
       }
       Label {

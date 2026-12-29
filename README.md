@@ -1,4 +1,4 @@
-# PureStats v1.6.0
+# PureStats v1.7.0
 
 Click the gauge beside Timer to see CPU, memory, home filesystem usage and four scrollable views. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
 
@@ -29,6 +29,6 @@ Windows are sorted by resident memory on opening. Purge cache asks Linux to recl
 
 ## Hardware monitoring
 
-PureStats shows load per supported DRM card using gpu_busy_percent. Suspended GPUs show as asleep. The numbers correspond to Linux card IDs. Read and write speeds measure actual traffic across whole NVMe, SATA/SCSI, virtio and MMC disks over the CPU sampling interval. They exclude partitions to avoid double counting. Idle drives can read zero. These values describe current activity, not maximum throughput.
+PureStats shows load per supported DRM card using gpu_busy_percent. Suspended GPUs show as asleep. The numbers correspond to Linux card IDs. Read and write speeds measure actual traffic across whole NVMe, SATA/SCSI, virtio and MMC disks over the CPU sampling interval. They exclude partitions to avoid double counting. Idle drives can read zero. These values describe current activity, not maximum throughput. Uptime counts from the last boot and includes time spent suspended.
 
 The installed ID remains jonaprieto.purearch to preserve bar placement. Use × to close a window or the power symbol to review a force quit.
