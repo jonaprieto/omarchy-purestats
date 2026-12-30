@@ -2,6 +2,8 @@
 
 Click the gauge beside Timer to see CPU, memory, home filesystem usage and four scrollable views. Local sampling runs every two seconds while open and pauses during confirmation. No network requests.
 
+<img src="preview.png" alt="The PureStats card with CPU, GPU, memory and disk use above a list of open windows" width="554">
+
 Click CPU or RAM in the summary to rank all readable processes with nonzero usage, including system processes. Each PID appears once with its window class or systemd service where available. This view is read-only. Select a tab to return. Click the list heading to sort by name, or CPU or RAM to sort by usage. Click again to reverse. The ranking updates with every sample.
 
 Services sums CPU and resident memory across sampled members of each matching cgroup. A dash means no matching measurement. Shared pages can count toward multiple processes, so RSS totals can exceed physical RAM.
@@ -17,11 +19,16 @@ Close requests a normal window close. Force quit requires confirmation and kills
 Requires Omarchy Shell, Hyprland with Lua dispatchers and Python 3 on Linux.
 
 ```sh
-git clone https://github.com/jonaprieto/omarchy-purestats.git ~/.config/omarchy/plugins/jonaprieto.purearch
-omarchy plugin validate ~/.config/omarchy/plugins/jonaprieto.purearch
-omarchy-shell shell reloadPlugins
-omarchy plugin enable jonaprieto.purearch --section right
+omarchy plugin add https://github.com/jonaprieto/omarchy-purestats.git --enable
 ```
+
+## Remove
+
+```sh
+omarchy plugin remove jonaprieto.purearch
+```
+
+## Tests
 
 Run `python -B -m unittest -v` from the repository in a live session with foot installed. The integration test opens and closes two temporary terminals.
 
@@ -32,3 +39,7 @@ Windows are sorted by resident memory on opening. Purge cache asks Linux to recl
 PureStats shows load per supported DRM card using gpu_busy_percent. Suspended GPUs show as asleep. The numbers correspond to Linux card IDs. Read and write speeds measure actual traffic across whole NVMe, SATA/SCSI, virtio and MMC disks over the CPU sampling interval. They exclude partitions to avoid double counting. Idle drives can read zero. These values describe current activity, not maximum throughput. Uptime counts from the last boot and includes time spent suspended.
 
 The installed ID remains jonaprieto.purearch to preserve bar placement. Use × to close a window or the power symbol to review a force quit.
+
+## License
+
+[MIT](LICENSE), the same as Omarchy.
